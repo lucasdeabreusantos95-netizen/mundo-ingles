@@ -1,0 +1,452 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mundo Inglês</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+margin:0;font-family:Arial,sans-serif;color:white;
+background:linear-gradient(135deg,#10172e,#30215c,#10172e);
+min-height:100vh
+}
+header{text-align:center;padding:24px;background:#171b35}
+h1{color:#bcaaff;margin:0}
+h2{color:#c4b5fd}
+main{max-width:950px;margin:auto;padding:16px}
+.card{
+background:#1c203a;border:1px solid #514578;
+border-radius:24px;padding:24px;margin-bottom:20px;
+box-shadow:0 10px 25px #0004
+}
+.personagem{text-align:center}
+.avatar{
+width:150px;height:150px;object-fit:cover;
+border-radius:50%;border:4px solid #9275ff;
+box-shadow:0 0 25px #8b5cf6
+}
+#robo{font-size:90px}
+button{
+border:0;border-radius:14px;padding:14px 18px;
+font-size:16px;font-weight:bold;cursor:pointer;color:white;
+background:linear-gradient(135deg,#7857ff,#4b8bff)
+}
+button:hover{filter:brightness(1.2)}
+nav,.niveis{display:flex;gap:10px;flex-wrap:wrap}
+nav{justify-content:center;margin-bottom:20px}
+.niveis button{flex:1}
+.facil{background:#187b55}
+.medio{background:#956000}
+.dificil{background:#a33d50}
+.ativo{outline:3px solid white;outline-offset:2px}
+#chat{
+height:260px;overflow-y:auto;background:#11162a;
+border-radius:16px;padding:15px;margin-bottom:12px
+}
+.msg{
+padding:12px;border-radius:15px;margin:8px 0;
+max-width:85%;white-space:pre-wrap;overflow-wrap:anywhere
+}
+.alex{background:#39315e}
+.user{background:#3159ac;margin-left:auto}
+.linha{display:flex;gap:8px;flex-wrap:wrap}
+input{
+flex:1;min-width:130px;padding:15px;border-radius:14px;
+border:1px solid #66588e;background:#171b35;
+color:white;font-size:16px
+}
+#opcoes{display:grid;gap:10px}
+#opcoes button{background:#37305c;text-align:left}
+#barra{height:12px;background:#15182d;border-radius:20px;overflow:hidden}
+#progresso{
+height:100%;width:0%;
+background:linear-gradient(90deg,#7659ff,#36cfff);
+transition:.3s
+}
+#resultado{font-weight:bold}
+@media(max-width:600px){
+main{padding:10px}.card{padding:16px}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+<h1>🌎 Mundo Inglês</h1>
+<p>Aprenda inglês conversando e jogando!</p>
+</header>
+
+<main>
+
+<section class="card personagem">
+<img src="alex.png" class="avatar" alt="Alex"
+onerror="this.style.display='none';document.getElementById('robo').style.display='block'">
+<div id="robo" style="display:none">🤖</div>
+<h2>Professor Alex</h2>
+<p>Seu professor de inglês com inteligência artificial.</p>
+</section>
+
+<nav>
+<button onclick="ir('conversa')">💬 Conversar</button>
+<button onclick="ir('quiz')">🎮 Exercícios</button>
+</nav>
+
+<section class="card" id="conversa">
+<h2>💬 Conversa com Alex</h2>
+<div id="chat"></div>
+<div class="linha">
+<input id="entrada" placeholder="Escreva sua mensagem...">
+<button onclick="enviar()">Enviar</button>
+<button onclick="microfone()">🎤</button>
+</div>
+</section>
+
+<section class="card" id="quiz">
+<h2>🎮 Quiz de inglês</h2>
+<p>Escolha a dificuldade:</p>
+
+<div class="niveis">
+<button id="facil" class="facil ativo" onclick="mudarNivel('facil')">🟢 Fácil</button>
+<button id="medio" class="medio" onclick="mudarNivel('medio')">🟡 Médio</button>
+<button id="dificil" class="dificil" onclick="mudarNivel('dificil')">🔴 Difícil</button>
+</div>
+
+<p id="contador"></p>
+<div id="barra"><div id="progresso"></div></div>
+<h3 id="pergunta"></h3>
+<div id="opcoes"></div>
+<p id="resultado" aria-live="polite"></p>
+<button id="reiniciar" style="display:none" onclick="reiniciarQuiz()">Jogar novamente</button>
+</section>
+
+</main>
+
+<script>
+const chat=document.getElementById("chat");
+const entrada=document.getElementById("entrada");
+let ocupado=false;
+
+function ir(id){
+document.getElementById(id).scrollIntoView({behavior:"smooth"});
+}
+
+function mensagem(texto,tipo){
+const div=document.createElement("div");
+div.className="msg "+tipo;
+div.textContent=texto;
+chat.appendChild(div);
+chat.scrollTop=chat.scrollHeight;
+}
+
+function falar(texto){
+if(!("speechSynthesis" in window)) return;
+speechSynthesis.cancel();
+const voz=new SpeechSynthesisUtterance(texto);
+voz.lang="en-US";
+voz.rate=0.85;
+speechSynthesis.speak(voz);
+}
+
+mensagem("Hello! I'm Alex! Welcome to Mundo Inglês!","alex");
+
+async function enviar(){
+const texto=entrada.value.trim();
+if(!texto||ocupado) return;
+mensagem(texto,"user");
+entrada.value="";
+ocupado=true;
+
+try{
+const resposta=await fetch("/chat",{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({
+messages:[
+{
+role:"system",
+content:"Você é Alex, professor amigável de inglês do aplicativo Mundo Inglês. Ensine com frases curtas e simples. Ajude em português quando necessário. Corrija erros com gentileza."
+},
+{role:"user",content:texto}
+]
+})
+});
+
+if(!resposta.ok) throw new Error();
+const dados=await resposta.json();
+const textoAlex=dados.message?.content||dados.resposta||
+dados.reply||dados.response||dados.content;
+
+if(!textoAlex) throw new Error();
+mensagem(textoAlex,"alex");
+falar(textoAlex);
+
+}catch(e){
+mensagem("Não consegui conectar com a IA. Confira se o servidor e o Ollama estão ligados.","alex");
+}
+ocupado=false;
+}
+
+entrada.addEventListener("keydown",e=>{
+if(e.key==="Enter") enviar();
+});
+
+function microfone(){
+const Reconhecimento=window.SpeechRecognition||
+window.webkitSpeechRecognition;
+
+if(!Reconhecimento){
+mensagem("Tente usar o Chrome para acessar o microfone.","alex");
+return;
+}
+
+const voz=new Reconhecimento();
+voz.lang="en-US";
+voz.interimResults=false;
+
+voz.onresult=e=>{
+entrada.value=e.results[0][0].transcript;
+enviar();
+};
+
+voz.onerror=()=>{
+mensagem("Confira a permissão do microfone.","alex");
+};
+
+try{voz.start()}catch(e){
+mensagem("O microfone não pôde iniciar. Tente novamente.","alex");
+}
+}
+
+const banco={
+facil:[
+["Olá","Hello","Bye","Thanks"],
+["Cachorro","Dog","Cat","Bird"],
+["Gato","Cat","Fish","Dog"],
+["Água","Water","Milk","Bread"],
+["Casa","House","School","Car"],
+["Escola","School","House","Book"],
+["Livro","Book","Pen","Bag"],
+["Amigo","Friend","Teacher","Student"],
+["Obrigado","Thank you","Goodbye","Sorry"],
+["Tchau","Goodbye","Hello","Please"],
+["Vermelho","Red","Blue","Green"],
+["Azul","Blue","Yellow","Black"],
+["Verde","Green","White","Red"],
+["Amarelo","Yellow","Pink","Blue"],
+["Preto","Black","White","Brown"],
+["Branco","White","Black","Gray"],
+["Um","One","Two","Three"],
+["Dois","Two","One","Four"],
+["Três","Three","Five","Six"],
+["Quatro","Four","Three","Ten"],
+["Cinco","Five","Four","Nine"],
+["Seis","Six","Seven","Five"],
+["Sete","Seven","Eight","Six"],
+["Oito","Eight","Nine","Ten"],
+["Nove","Nine","Seven","One"],
+["Dez","Ten","Two","Five"],
+["Pão","Bread","Milk","Rice"],
+["Leite","Milk","Water","Juice"],
+["Maçã","Apple","Banana","Orange"],
+["Banana","Banana","Apple","Grape"],
+["Carro","Car","Bus","Bike"],
+["Ônibus","Bus","Car","Train"],
+["Sol","Sun","Moon","Star"],
+["Lua","Moon","Sun","Cloud"],
+["Estrela","Star","Moon","Sky"],
+["Feliz","Happy","Sad","Angry"],
+["Triste","Sad","Happy","Tired"],
+["Bom dia","Good morning","Good night","Goodbye"],
+["Boa noite ao dormir","Good night","Good morning","Hello"],
+["Professor","Teacher","Student","Friend"]
+],
+
+medio:[
+["Eu gosto de música.","I like music.","I likes music.","I liking music."],
+["Ela é minha irmã.","She is my sister.","He is my sister.","She are my sister."],
+["Onde você mora?","Where do you live?","Where you lives?","What do you live?"],
+["Eu tenho um cachorro.","I have a dog.","I has a dog.","I am a dog."],
+["Ele joga futebol.","He plays soccer.","He play soccer.","He playing soccer."],
+["Estou com fome.","I am hungry.","I have hungry.","I am thirsty."],
+["Estou com sede.","I am thirsty.","I am hungry.","I have thirst."],
+["Nós somos amigos.","We are friends.","We is friends.","We am friends."],
+["Eu estudo inglês.","I study English.","I studies English.","I am study English."],
+["Você está bem?","Are you okay?","Is you okay?","You are okay?"],
+["Ontem eu estava em casa.","I was at home yesterday.","I am at home yesterday.","I were home yesterday."],
+["Eu posso ajudar.","I can help.","I can helps.","I cans help."],
+["Ela gosta de ler.","She likes reading.","She like reading.","She liking read."],
+["O livro está na mesa.","The book is on the table.","The book is under the table.","The book are on the table."],
+["Eu acordo cedo.","I wake up early.","I wake up late.","I sleep early."],
+["Quanto custa?","How much is it?","How old is it?","How many is it?"],
+["Qual é seu nome?","What is your name?","Where is your name?","Who are name?"],
+["Eu não sei.","I don't know.","I doesn't know.","I not knows."],
+["Eles estão jogando.","They are playing.","They is playing.","They playing is."],
+["Ele está dormindo.","He is sleeping.","He are sleeping.","He is sleep."],
+["Eu quero aprender.","I want to learn.","I want learn to.","I wanting learn."],
+["Eu tenho quinze anos.","I am fifteen years old.","I have fifteen years.","I am fifty years old."],
+["A porta está aberta.","The door is open.","The door is closed.","The door are open."],
+["Está chovendo.","It is raining.","It are raining.","It is rain."],
+["Até amanhã.","See you tomorrow.","See you yesterday.","See you last week."],
+["Eu estou cansado.","I am tired.","I am excited.","I have tired."],
+["Meu irmão é alto.","My brother is tall.","My brother is short.","My sister is tall."],
+["Nós vamos à escola.","We go to school.","We goes to school.","We go at school."],
+["Ela tem dois gatos.","She has two cats.","She have two cats.","She has two dogs."],
+["Eu preciso de ajuda.","I need help.","I need sleep.","I needs help."],
+["O ônibus está atrasado.","The bus is late.","The bus is early.","The bus are late."],
+["Eu faço minha tarefa.","I do my homework.","I does my homework.","I do your homework."],
+["Você fala inglês?","Do you speak English?","Does you speak English?","Do you speaks English?"],
+["Eu gosto de jogar.","I like playing.","I like playings.","I likes playing."],
+["Nós estamos estudando.","We are studying.","We is studying.","We are study."],
+["Ele não gosta de leite.","He doesn't like milk.","He don't like milk.","He doesn't likes milk."],
+["Eu fui ao parque.","I went to the park.","I go to the park.","I gone to the park."],
+["O céu está azul.","The sky is blue.","The sky are blue.","The sky is green."],
+["Eu vou comer agora.","I am going to eat now.","I am going to sleep now.","I going eat now."],
+["Prazer em conhecer você.","Nice to meet you.","Nice to see tomorrow.","How old are you?"]
+],
+
+dificil:[
+["Se eu tivesse tempo, viajaria.","If I had time, I would travel.","If I have time, I traveled.","If I had time, I will travel."],
+["Eu já terminei meu trabalho.","I have already finished my work.","I has already finished my work.","I have already finish my work."],
+["Ela estava estudando quando liguei.","She was studying when I called.","She were studying when I called.","She was study when I called."],
+["Nunca estive na Inglaterra.","I have never been to England.","I have never went to England.","I never have be in England."],
+["Qual é o passado de 'teach'?","Taught","Teached","Teaching"],
+["Qual é o particípio de 'write'?","Written","Wrote","Writed"],
+["Eu costumava brincar aqui.","I used to play here.","I use to playing here.","I used to played here."],
+["O livro foi escrito por ela.","The book was written by her.","The book was wrote by her.","The book were written by she."],
+["Se chover, ficaremos em casa.","If it rains, we will stay home.","If it will rain, we stay home.","If it rain, we will stayed home."],
+["Você deveria descansar.","You should rest.","You should to rest.","You should resting."],
+["Ele pode ter esquecido.","He might have forgotten.","He might has forgotten.","He might have forgotting."],
+["Eu teria ajudado.","I would have helped.","I would has helped.","I would have help."],
+["Ela fala inglês melhor do que eu.","She speaks English better than I do.","She speaks English more better than I.","She speak English better than me do."],
+["Estou esperando há duas horas.","I have been waiting for two hours.","I am waiting since two hours.","I have waiting for two hours."],
+["O que significa 'although'?","Embora","Portanto","A menos que"],
+["O que significa 'unless'?","A menos que","Apesar de","Sempre que"],
+["O que significa 'despite'?","Apesar de","Porque","Durante"],
+["O que significa 'nevertheless'?","Mesmo assim","Nunca","Por exemplo"],
+["O que significa 'borrow'?","Pegar emprestado","Emprestar a alguém","Devolver"],
+["O que significa 'achieve'?","Alcançar","Esquecer","Evitar"],
+["Eu gostaria que ele viesse.","I wish he would come.","I wish he will came.","I wish he coming."],
+["Quando cheguei, ela já tinha saído.","When I arrived, she had already left.","When I arrived, she has already leave.","When I arrive, she had already left."],
+["Você poderia me dizer as horas?","Could you tell me the time?","Could you tells me the time?","Could you tell me the times is?"],
+["Quanto mais estudo, mais aprendo.","The more I study, the more I learn.","More I study, more I learning.","The most I study, the more I learn."],
+["Qual frase está correta?","She has lived here since 2020.","She have lived here since 2020.","She has live here since 2020."],
+["Qual frase está correta?","I look forward to meeting you.","I look forward to meet you.","I look forward meeting you."],
+["Qual frase está correta?","He suggested going home.","He suggested to going home.","He suggested go home."],
+["O que significa 'reliable'?","Confiável","Perigoso","Rápido"],
+["O que significa 'eventually'?","Por fim","Atualmente","Eventualmente, às vezes"],
+["O que significa 'actually'?","Na verdade","Atualmente","Rapidamente"],
+["Eu preferiria ficar em casa.","I would rather stay home.","I would rather to stay home.","I would rather staying home."],
+["A carta será enviada amanhã.","The letter will be sent tomorrow.","The letter will sent tomorrow.","The letter will be send tomorrow."],
+["Se eu fosse você, esperaria.","If I were you, I would wait.","If I was you, I will wait.","If I were you, I would waited."],
+["Ela me perguntou onde eu morava.","She asked me where I lived.","She asked me where did I live.","She asked me where do I lived."],
+["Qual é o passado de 'seek'?","Sought","Seeked","Soken"],
+["Qual é o particípio de 'choose'?","Chosen","Chose","Choosed"],
+["O que significa 'carry on'?","Continuar","Desistir","Voltar"],
+["O que significa 'give up'?","Desistir","Acordar","Descobrir"],
+["Eu não deveria ter dito isso.","I shouldn't have said that.","I shouldn't has said that.","I shouldn't have say that."],
+["Apesar da chuva, saímos.","Despite the rain, we went out.","Despite of the rain, we go out.","Although the rain, we went out."],
+["Ele está acostumado a acordar cedo.","He is used to waking up early.","He used to waking up early.","He is used to wake up early."],
+["O que significa 'although she was tired'?","Embora ela estivesse cansada","Porque ela está cansada","Antes de ela se cansar"],
+["Qual frase está correta?","If I had known, I would have called.","If I would know, I had called.","If I had knew, I would call."]
+]
+};
+
+let nivel="facil";
+let indice=0;
+let pontos=0;
+let respondida=false;
+let ordem=[];
+
+function embaralhar(lista){
+const copia=[...lista];
+for(let i=copia.length-1;i>0;i--){
+const j=Math.floor(Math.random()*(i+1));
+[copia[i],copia[j]]=[copia[j],copia[i]];
+}
+return copia;
+}
+
+function mudarNivel(novo){
+nivel=novo;
+document.querySelectorAll(".niveis button").forEach(b=>{
+b.classList.toggle("ativo",b.id===nivel);
+});
+reiniciarQuiz();
+}
+
+function reiniciarQuiz(){
+indice=0;
+pontos=0;
+ordem=embaralhar(banco[nivel]);
+document.getElementById("reiniciar").style.display="none";
+mostrarQuestao();
+}
+
+function mostrarQuestao(){
+const opcoes=document.getElementById("opcoes");
+const pergunta=document.getElementById("pergunta");
+const contador=document.getElementById("contador");
+const progresso=document.getElementById("progresso");
+
+opcoes.innerHTML="";
+document.getElementById("resultado").textContent="";
+respondida=false;
+
+if(indice>=ordem.length){
+pergunta.textContent="🏆 Nível concluído!";
+contador.textContent="Pontuação: "+pontos+"/"+ordem.length;
+progresso.style.width="100%";
+document.getElementById("reiniciar").style.display="block";
+return;
+}
+
+const q=ordem[indice];
+contador.textContent="Questão "+(indice+1)+" de "+ordem.length+" | ⭐ "+pontos;
+progresso.style.width=(indice/ordem.length*100)+"%";
+
+pergunta.textContent=nivel==="facil"?
+"Como se diz "+q[0].toLowerCase()+" em inglês?":q[0];
+
+embaralhar(q.slice(1)).forEach(opcao=>{
+const b=document.createElement("button");
+b.textContent=opcao;
+b.onclick=()=>responderQuiz(opcao,q[1]);
+opcoes.appendChild(b);
+});
+}
+
+function responderQuiz(escolha,correta){
+if(respondida) return;
+respondida=true;
+const resultado=document.getElementById("resultado");
+
+if(escolha===correta){
+pontos++;
+resultado.textContent="✅ Muito bem!";
+}else{
+resultado.textContent="❌ Resposta correta: "+correta;
+}
+
+falar(correta);
+
+document.getElementById("progresso").style.width=
+((indice+1)/ordem.length*100)+"%";
+
+const opcoes=document.getElementById("opcoes");
+opcoes.innerHTML="";
+
+const b=document.createElement("button");
+b.textContent="Próxima questão →";
+b.onclick=()=>{indice++;mostrarQuestao()};
+opcoes.appendChild(b);
+}
+
+mudarNivel("facil");
+</script>
+
+</body>
+</html>
